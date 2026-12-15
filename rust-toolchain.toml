@@ -1,0 +1,4 @@
+[toolchain]
+# Formatting needs nightly: cargo +nightly-2026-09-26 fmt
+channel    = "1.100.0"
+components = ["clippy"]

@@ -1,0 +1,214 @@
+.Dd December 15, 2026
+.Dt WYE 1
+.Os
+.Sh NAME
+.Nm wye
+.Nd terminal sessions that many inputs type into
+.Sh SYNOPSIS
+.Nm
+.Op Ar command
+.Op Ar arguments
+.Nm
+.Fl -help
+.Nm
+.Fl -version
+.Sh DESCRIPTION
+.Nm
+is reverse tee: it joins several inputs into one terminal session.
+A session runs a program in a terminal that the keyboard, scripts, other
+programs and invited peers on other machines can all type into, and that
+keeps running when no terminal shows it.
+.Pp
+One server per user holds all sessions of that user.
+It starts in the background with the first session, and exits when no
+sessions are left.
+It does not survive a reboot.
+.Pp
+The commands that act on one session take its number as
+.Ar session .
+Without it they use the session they run in, or else the only one, and
+fail if there are several.
+.Pp
+Without a command, or with flags only,
+.Nm
+does the same as
+.Nm
+.Cm new .
+.Sh COMMANDS
+.Bl -tag -width Ds
+.It Cm new Oo Fl d Oc Oo Fl s Ar session Oc Op Ar program Op Ar arguments
+Start the shell, or
+.Ar program ,
+in a new session and attach to it.
+The program starts in the current directory and with the current
+environment, plus
+.Ev WYE
+set to the session number.
+The short form is
+.Cm n .
+.Bl -tag -width Ds
+.It Fl d , Fl -detached
+Print the number of the session and return instead of attaching.
+.It Fl s Ar session , Fl -session Ar session
+Use this number instead of the lowest free one.
+.El
+.It Cm attach Op Ar session | host : Ns Ar port : Ns Ar code
+Show a session in this terminal.
+Keys go to the program and its output comes back;
+.Nm
+takes no key for itself.
+The session has the size of the terminal that attached last.
+The last 64 KiB of output are shown first.
+When the session answers slowly, printable characters show as they are
+typed, and are taken back if the session shows something else.
+With
+.Ar host : Ns Ar port : Ns Ar code
+it shows a session of another machine, and connects again on its own when
+the connection is lost.
+The connection survives a change of this machine's address.
+It gives up after 10 minutes without a connection.
+A host that no longer accepts it does not answer, so it is tried until
+then as well.
+The short form is
+.Cm a .
+.It Cm attach Fl -via Ar command
+Run
+.Ar command
+with
+.Pa /bin/sh
+and show the session that it speaks for on its standard input and output,
+such as
+.Nm
+.Cm serve
+on another machine.
+If the command ends before the session does, it is run again as a lost
+connection would be.
+.It Cm detach Op Ar session
+Take a session off all its terminals, peers and pipes.
+It keeps running.
+The short form is
+.Cm d .
+.It Cm send Op Ar session
+Type standard input into a session until it ends.
+The short form is
+.Cm s .
+.It Cm tap Oo Ar session Oc Op Fl n
+Print what a session shows, starting with the kept output, until
+interrupted or the session ends.
+With
+.Fl n
+print the kept output only.
+The short form is
+.Cm t .
+.It Cm list
+Print all sessions: number, program, directory, attached terminals, peers,
+unused codes and time up.
+The short form is
+.Cm ls .
+.It Cm invite Oo Ar session Oc Oo Fl -watch Oc Oo Fl -expire Ar minutes Oc Oo Fl p Ar port Oc Op Fl b Ar address
+Print
+.Ar port : Ns Ar code
+for one peer of a session.
+The peer types and sees the session as an attached terminal does.
+The short form is
+.Cm i .
+.Bl -tag -width Ds
+.It Fl -watch
+The peer can only watch.
+.It Fl -expire Ar minutes
+Let the code work for this long, by default 10 minutes.
+0 means it never expires.
+.It Fl p Ar port , Fl -port Ar port
+Listen on this UDP port.
+The default is a random port between 50000 and 59999.
+.It Fl b Ar address , Fl -bind Ar address
+Listen on this IPv4 address.
+The default is all addresses.
+.El
+.Pp
+All sessions of a user are served on one port, which is open only while a
+code works or a peer is known.
+If the server already listens on another port or address, the command
+fails.
+.It Cm peers Op Ar session
+Print the peers of a session: number, address, mode, connected or away,
+and time since.
+The short form is
+.Cm p .
+.It Cm kick Ar peer Op Ar session
+Disconnect a peer for good, also one that is away.
+The short form is
+.Cm k .
+.It Cm revoke Op Ar session
+Make the unused codes of a session stop working.
+The short form is
+.Cm r .
+.It Cm serve Oo Ar session Oc Op Fl -watch
+Speak for a session on standard input and output until the input ends or
+the session ends, for
+.Cm attach Fl -via .
+With
+.Fl -watch
+the other end can only watch.
+A pipe counts as an attached terminal, not as a peer.
+.It Cm kill Op Ar session
+End a session.
+.It Cm kill Fl -all
+End all sessions.
+The server then exits.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev WYE_DIR
+The directory of the server's socket, log and named pipes.
+The default is
+.Pa $XDG_RUNTIME_DIR/wye ,
+or
+.Pa /tmp/wye- Ns Ar uid .
+Only its owner may be able to open it.
+.It Ev WYE
+The number of the session a program runs in.
+.El
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa $WYE_DIR/ Ns Ar session
+A named pipe for every session.
+Writing to it types into the session, as
+.Cm send
+does.
+.El
+.Sh EXIT STATUS
+.Nm
+exits 0 on success, 1 on failure and 2 when the command line is wrong.
+.Sh EXAMPLES
+Type into a session from a script:
+.Bd -literal -offset indent
+$ echo "make test" | wye send 1
+.Ed
+.Pp
+Share session 1 with another machine:
+.Bd -literal -offset indent
+$ wye invite 1
+50412:J_bg_B2S1g4LlnLF5nw59P7uAhM6HDp9jFGLtPlGnis
+.Ed
+.Pp
+Attach to it there:
+.Bd -literal -offset indent
+$ wye attach 10.0.0.1:50412:J_bg_B2S1g4LlnLF5nw59P7uAhM6HDp9jFGLtPlGnis
+.Ed
+.Pp
+Attach to a session over SSH instead:
+.Bd -literal -offset indent
+$ wye attach --via 'ssh host wye serve 3'
+.Ed
+.Sh SECURITY CONSIDERATIONS
+A peer types into the session as the user who invited it, so a code gives
+everything that user can do.
+Whoever has an unused code can join, so a code is to be sent over a
+channel that is trusted.
+The connection is encrypted with the Noise protocol, with the code as the
+shared key; the host answers only a first message made with a code that
+works.
+A pipe has no code and no encryption: whoever holds it has the access that
+.Cm serve
+was given.

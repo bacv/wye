@@ -2,66 +2,65 @@
 
 > Wye is reverse tee.
 
-## What is wye?
+Run a program in a terminal session that keeps running, and that the keyboard, scripts, other
+programs and invited peers on other machines can all type into. Like `tmux`, without the windows.
+Linux and macOS.
 
-Wye is a simple terminal tool that works like a reverse tee. Instead of splitting one input into multiple outputs, wye combines multiple inputs into one terminal session. It reads commands from your keyboard and also from a special file called a named pipe.
+## Usage
 
-It gives you terminal sessions like `tmux`, but in a much simpler way without a background server.
-
-## Wye use wye?
-
-The main goal of wye is to work together with programs like `tmux`. It gives you a simple way to send commands and text to a terminal session from a different window or from a script.
-
-## How to Use
-
-#### Start a new session
-
-To start a new session with your default shell, just run:
-```sh
-wye
+```
+$ wye                        # start the shell in session 1 and attach to it
+$ wye -d vim notes           # start vim in a session in the background
+2
+$ wye attach 2               # show it here; wye takes no key for itself
+$ echo "ls -l" | wye send 1  # type into session 1
+$ wye tap 1                  # print what it shows, until Ctrl-C
+$ wye list
+1  bash  /home/me  1 terminal  0 peers  0 unused codes  up 5m
+2  vim notes  /home/me  0 terminals  0 peers  0 unused codes  up 1m
+$ wye detach 2               # take it off every terminal; it keeps running
+$ wye kill 2
 ```
 
-#### Run a specific program
+Writing to the named pipe of a session types into it too:
+`echo "ls -l" > "$XDG_RUNTIME_DIR/wye/1"`.
 
-To run a different program inside the session, pass it as an argument:
-```sh
-wye lua
+### Sharing a session
+
+On the machine with the session:
+
+```
+$ wye invite 1
+50412:J_bg_B2S1g4LlnLF5nw59P7uAhM6HDp9jFGLtPlGnis
 ```
 
-#### Use a specific session number
+On the other machine, with the first machine's address in front of that line:
 
-This creates a session with a number that you can easily find later.
-```sh
-wye -s123
+```
+$ wye attach 10.0.0.1:50412:J_bg_B2S1g4LlnLF5nw59P7uAhM6HDp9jFGLtPlGnis
 ```
 
-#### Check your current session
+A code works once and for 10 minutes; `wye invite --watch` prints one that can only watch. The
+peer talks to the host over UDP, keeps going when its address changes, comes back on its own when
+the connection drops, and over a slow link shows typed characters at once, as mosh does. `wye peers`, `wye kick` and `wye revoke` manage who is in.
 
-If you are already inside a `wye` session, running `wye` again will not start a new one. It will just show you the current session number.
+### Pipes
 
-## How It Works
+Another program can carry a session instead of a connection:
 
-Wye manages sessions using special files called named pipes. Each session has its own pipe file located in `/tmp/wye-<session_number>`.
-
-To send a command to a running session, you just need to write to its pipe file. For example, to send the `ls -l` command to session `123`, you can run this from another terminal:
-
-```sh
-echo "ls -l" > /tmp/wye-123
 ```
-The command will appear in the `wye` session as if you typed it.
-
-## Building from Source
-
-```sh
-cargo build --release
+$ wye attach --via 'ssh host wye serve 3'
 ```
 
-The final program will be located at `target/release/wye`.
+`wye --help` lists every command. [SPEC.md](SPEC.md) describes how it behaves, and the crate
+offers the same commands as functions.
 
-## Installing from Source
+## Install
 
-```sh
+```
 cargo install --path .
 ```
 
-Open new terminal window and run `wye`.
+## License
+
+MIT
